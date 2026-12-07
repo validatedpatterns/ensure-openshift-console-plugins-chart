@@ -1,0 +1,121 @@
+suite: RBAC
+templates:
+  - templates/rbac/serviceAccount.yaml
+  - templates/rbac/role.yaml
+  - templates/rbac/rolebinding.yaml
+release:
+  name: release-test
+tests:
+  - it: should create a ServiceAccount with default values
+    template: templates/rbac/serviceAccount.yaml
+    asserts:
+      - isKind:
+          of: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: console-activate-sa
+      - equal:
+          path: metadata.namespace
+          value: openshift-console
+
+  - it: should use custom serviceAccount values
+    template: templates/rbac/serviceAccount.yaml
+    set:
+      serviceAccountName: my-sa
+      serviceAccountNamespace: my-ns
+    asserts:
+      - equal:
+          path: metadata.name
+          value: my-sa
+      - equal:
+          path: metadata.namespace
+          value: my-ns
+
+  - it: should create a ClusterRole with default values
+    template: templates/rbac/role.yaml
+    asserts:
+      - isKind:
+          of: ClusterRole
+      - equal:
+          path: metadata.name
+          value: manage-console-plugins
+      - contains:
+          path: rules[0].apiGroups
+          content: operator.openshift.io
+      - contains:
+          path: rules[0].resources
+          content: consoles
+
+  - it: should not create a role when createRole is false
+    template: templates/rbac/role.yaml
+    set:
+      rbac:
+        roles:
+          - name: my-role
+            createRole: false
+            scope:
+              cluster: true
+            apiGroups: [""]
+            resources: ["pods"]
+            verbs: ["get"]
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should create a namespaced Role when cluster is false
+    template: templates/rbac/role.yaml
+    set:
+      rbac:
+        roles:
+          - name: my-role
+            createRole: true
+            scope:
+              cluster: false
+              namespace: my-ns
+            apiGroups: [""]
+            resources: ["pods"]
+            verbs: ["get"]
+    asserts:
+      - isKind:
+          of: Role
+      - equal:
+          path: metadata.namespace
+          value: my-ns
+
+  - it: should create a ClusterRoleBinding with default values
+    template: templates/rbac/rolebinding.yaml
+    asserts:
+      - isKind:
+          of: ClusterRoleBinding
+      - equal:
+          path: metadata.name
+          value: manage-console-plugins
+      - equal:
+          path: subjects[0].name
+          value: console-activate-sa
+      - equal:
+          path: roleRef.kind
+          value: ClusterRole
+      - equal:
+          path: roleRef.name
+          value: manage-console-plugins
+
+  - it: should not create a binding when createBinding is false
+    template: templates/rbac/rolebinding.yaml
+    set:
+      rbac:
+        roleBindings:
+          - name: my-binding
+            createBinding: false
+            scope:
+              cluster: true
+            subjects:
+              kind: ServiceAccount
+              name: my-sa
+              namespace: my-ns
+            roleRef:
+              kind: ClusterRole
+              name: my-role
+    asserts:
+      - hasDocuments:
+          count: 0

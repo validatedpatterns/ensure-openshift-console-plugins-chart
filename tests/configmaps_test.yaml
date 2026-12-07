@@ -1,0 +1,31 @@
+suite: ConfigMaps
+templates:
+  - templates/ensure-plugins-override-cm.yaml
+release:
+  name: release-test
+tests:
+  - it: should render the override ConfigMap
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.name
+          value: ensure-plugins-override
+
+  - it: should contain empty plugins list by default
+    asserts:
+      - matchRegex:
+          path: data["values.json"]
+          pattern: "ensure_plugins: \\[\\]"
+
+  - it: should contain configured plugins
+    set:
+      ensureConsolePlugins:
+        - acm
+        - odf-console
+    asserts:
+      - matchRegex:
+          path: data["values.json"]
+          pattern: 'ensure_plugins: \["acm","odf-console"\]'
