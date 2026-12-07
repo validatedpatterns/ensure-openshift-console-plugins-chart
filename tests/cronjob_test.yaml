@@ -1,0 +1,75 @@
+suite: CronJob
+templates:
+  - templates/cron-job.yaml
+release:
+  name: release-test
+tests:
+  - it: should render a CronJob
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: CronJob
+      - equal:
+          path: metadata.name
+          value: ensure-console-plugins
+
+  - it: should use the default schedule
+    asserts:
+      - equal:
+          path: spec.schedule
+          value: "*/5 * * * *"
+
+  - it: should use a custom schedule
+    set:
+      configJob:
+        image: quay.io/hybridcloudpatterns/imperative-container:v1
+        schedule: "0 * * * *"
+        activeDeadlineSeconds: 3600
+        imagePullPolicy: Always
+        configTimeout: 1800
+    asserts:
+      - equal:
+          path: spec.schedule
+          value: "0 * * * *"
+
+  - it: should use the configured serviceAccountName
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.serviceAccountName
+          value: console-activate-sa
+
+  - it: should use a custom serviceAccountName
+    set:
+      serviceAccountName: my-custom-sa
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.serviceAccountName
+          value: my-custom-sa
+
+  - it: should use the configured image
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].image
+          value: quay.io/hybridcloudpatterns/imperative-container:v1
+
+  - it: should set activeDeadlineSeconds
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.activeDeadlineSeconds
+          value: 3600
+
+  - it: should mount playbook and config volumes
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.volumes[0].name
+          value: config-volume
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.volumes[0].configMap.name
+          value: ensure-plugins-override
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.volumes[1].name
+          value: playbook-volume
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.volumes[1].configMap.name
+          value: ensure-plugins-playbook
